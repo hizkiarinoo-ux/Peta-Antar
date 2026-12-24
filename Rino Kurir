@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Peta Antar</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+:root{--bg:#fff;--fg:#14263a;--soft:#eef2f6;--go:#ffc400;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#101b28;--fg:#edf2f7;--soft:#1c2c3e}}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{display:flex;flex-direction:column;background:var(--bg);color:var(--fg);font:16px system-ui,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+#map{flex:1;min-height:45%}
+section{flex:1;overflow:auto;padding:10px}
+input,button,a.btn{font:inherit;border:0;border-radius:8px;padding:12px;color:var(--fg);background:var(--soft);text-decoration:none;text-align:center}
+input{width:100%}
+button.go{background:var(--go);color:#14263a;font-weight:700}
+.row{display:flex;gap:8px;margin-bottom:8px}
+.row>*{flex:1}
+li{list-style:none;display:flex;gap:6px;padding:8px 0;border-bottom:1px solid var(--soft)}
+li div{flex:1;min-width:0;overflow-wrap:anywhere}
+li small{display:block;opacity:.7}
+ul{padding:0}
+dialog{margin:auto;width:92%;max-width:420px;border:0;border-radius:12px;padding:16px;background:var(--bg);color:var(--fg)}
+dialog input{margin-bottom:8px}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<section>
+  <div class="row"><button class="go" id="here">Tandai posisiku</button></div>
+  <div class="row"><input id="cari" type="search" placeholder="Cari nama, alamat, ciri"></div>
+  <ul id="list"></ul>
+  <div class="row" style="margin-top:12px">
+    <button id="ex">Simpan cadangan</button>
+    <button id="imBtn">Pulihkan</button>
+    <input id="im" type="file" accept=".json" hidden>
+  </div>
+</section>
+<dialog id="dlg">
+  <form method="dialog" id="form">
+    <input id="nama" placeholder="Nama penerima" required>
+    <input id="ciri" placeholder="Alamat / ciri rumah (pagar hijau, dll)">
+    <div class="row"><button class="go">Simpan</button><button type="button" id="batal">Batal</button></div>
+    <div class="row"><button type="button" id="hapus">Hapus</button></div>
+  </form>
+</dialog>
+<script>
+const $=id=>document.getElementById(id), KEY='petaAntar';
+let data=[], edit=null, me=null;
+try{data=JSON.parse(localStorage.getItem(KEY))||[]}catch(e){}
+const map=L.map('map').setView([-6.2,106.816],12);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap'}).addTo(map);
+const layer=L.layerGroup().addTo(map), marks={};
+
+function save(){
+  try{localStorage.setItem(KEY,JSON.stringify(data))}
+  catch(e){alert('Gagal menyimpan. Cek memori HP atau mode penyamaran.')}
+  render();
+}
+function el(tag,text){const e=document.createElement(tag);e.textContent=text;return e}
+const rute=p=>`https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}&travelmode=two-wheeler`;
+function link(p){const a=el('a','Rute');a.className='btn';a.href=rute(p);a.target='_blank';a.rel='noopener';return a}
+
+function render(){
+  layer.clearLayers();$('list').textContent='';
+  const q=$('cari').value.toLowerCase();
+  const hasil=data.filter(p=>(p.nama+' '+p.ciri).toLowerCase().includes(q));
+  hasil.forEach(p=>{
+    const pop=document.createElement('div');
+    pop.append(el('b',p.nama),el('div',p.ciri),link(p));
+    marks[p.id]=L.circleMarker([p.lat,p.lng],{radius:10,color:'#14263a',weight:3,fillColor:'#ffc400',fillOpacity:1}).bindPopup(pop).addTo(layer);
+    const li=document.createElement('li'),d=document.createElement('div'),u=el('button','Ubah');
+    d.append(el('b',p.nama),el('small',p.ciri));
+    d.onclick=()=>{map.setView([p.lat,p.lng],18);marks[p.id].openPopup()};
+    u.onclick=()=>buka(p);
+    li.append(d,u,link(p));$('list').append(li);
+  });
+  if(!hasil.length)$('list').append(el('li',data.length?'Tidak ketemu. Coba kata lain.':'Belum ada tanda. Ketuk peta atau tombol kuning.'));
+}
+function buka(p){
+  edit=p;$('nama').value=p.nama||'';$('ciri').value=p.ciri||'';
+  $('hapus').hidden=!p.id;$('hapus').textContent='Hapus';$('dlg').showModal();
+}
+$('form').onsubmit=()=>{
+  const p={...edit,id:edit.id||Date.now(),nama:$('nama').value.trim(),ciri:$('ciri').value.trim()};
+  const i=data.findIndex(x=>x.id===p.id);
+  i<0?data.unshift(p):data[i]=p;
+  $('cari').value='';save();
+};
+$('batal').onclick=()=>$('dlg').close();
+$('hapus').onclick=e=>{
+  if(e.target.textContent==='Hapus'){e.target.textContent='Ketuk lagi untuk hapus';return}
+  data=data.filter(x=>x.id!==edit.id);$('dlg').close();save();
+};
+map.on('click',e=>buka({lat:e.latlng.lat,lng:e.latlng.lng}));
+$('cari').oninput=render;
+
+function lokasi(sukses){
+  if(!navigator.geolocation)return alert('HP ini tidak mendukung GPS di browser.');
+  navigator.geolocation.getCurrentPosition(pos=>{
+    const {latitude:lat,longitude:lng}=pos.coords;
+    if(me)me.remove();
+    me=L.circle([lat,lng],{radius:pos.coords.accuracy}).addTo(map);
+    map.setView([lat,lng],18);sukses&&sukses({lat,lng});
+  },()=>alert('Lokasi tidak terbaca. Nyalakan GPS dan izinkan akses lokasi.'),{enableHighAccuracy:true,timeout:15000});
+}
+$('here').onclick=()=>lokasi(buka);
+
+$('ex').onclick=()=>{
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));
+  a.download='cadangan-peta-antar.json';a.click();
+};
+$('imBtn').onclick=()=>$('im').click();
+$('im').onchange=async e=>{
+  try{
+    const baru=JSON.parse(await e.target.files[0].text()).filter(p=>p.id&&isFinite(p.lat)&&isFinite(p.lng));
+    const ada=new Set(data.map(p=>p.id));
+    data.push(...baru.filter(p=>!ada.has(p.id)));save();
+  }catch(err){alert('File cadangan tidak bisa dibaca.')}
+  e.target.value='';
+};
+render();
+if(data.length)map.fitBounds(data.map(p=>[p.lat,p.lng]),{maxZoom:17});else lokasi();
+</script>
+</body>
+</html>
