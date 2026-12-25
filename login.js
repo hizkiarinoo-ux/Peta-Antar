@@ -1,5 +1,4 @@
 (async()=>{
-if(!location.search.includes('tes'))return; // HAPUS baris ini setelah tes berhasil
 const d=document.createElement('div');
 d.style.cssText='position:fixed;inset:0;z-index:5000;overflow:auto;padding:24px;background:var(--bg);color:var(--fg)';
 d.innerHTML='<h2>Peta Antar</h2><p id="ps">Memuat...</p><div id="fm" hidden><input id="lwa" type="tel" placeholder="Nomor WA"><input id="lsd" type="password" placeholder="Kata sandi (min. 6)"><div class="row"><button class="go" id="msk">Masuk</button></div><p>Baru? Isi juga ini:</p><input id="lnm" placeholder="Nama"><input id="lkd" placeholder="Kode voucher"><div class="row"><button id="dft">Daftar</button></div></div>';
