@@ -1,5 +1,5 @@
 const C='peta-antar-v1';
-const F=['./','index.html','menu.js','manifest.json','icon.svg',
+const F=['./','index.html','menu.js','login.js','manifest.json','icon.svg',
 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css',
 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js'];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(F)))});
